@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Intelligence — V1</title>
+<script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2c;--line:#26334b;--muted:#9aa8bf;--text:#edf3ff;--green:#31d69a;--red:#ff6b78;--amber:#ffc56b;--blue:#7ca8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Segoe UI,Arial}
+header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:18px;margin:0;letter-spacing:.5px}small,.muted{color:var(--muted)}main{max-width:1200px;margin:auto;padding:18px;display:grid;gap:14px}
+.controls,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:6px;color:var(--muted);font-size:12px}
+select,input,button{background:#0d1526;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+button{cursor:pointer;background:#20365b;border-color:#34517f}button:hover{filter:brightness(1.2)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:21px;margin-top:6px}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(270px,1fr);gap:14px}
+#chart{height:390px}.panel h2{font-size:14px;margin:0 0 12px}
+.rows{display:grid;gap:10px}.rowline{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.pill{border-radius:999px;padding:5px 10px;font-weight:700;font-size:12px;display:inline-block;background:#28344a}
+.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--amber)}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.alertbox{max-height:160px;overflow:auto;display:grid;gap:7px}
+.alertitem{padding:9px;background:#0d1526;border-radius:8px;border-left:3px solid var(--amber)}
+footer{color:var(--muted);font-size:11px;padding:0 3px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}#chart{height:310px}main{padding:12px}}
+</style></head>
+<body>
+<header><div><h1>TRADING INTELLIGENCE <span style="color:var(--blue)">V1</span></h1><small>Scalping dashboard · Crypto & XAU/USD</small></div><div id="connection" class="pill">Menghubungkan…</div></header>
+<main>
+<section class="controls">
+<label>Instrumen<select id="asset"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="XAU/USD">XAU/USD</option></select></label>
+<label>Timeframe<select id="tf"><option value="1m">M1</option><option value="5m" selected>M5</option><option value="15m">M15</option></select></label>
+<label style="min-width:190px">API key Twelve Data (khusus Gold)<input id="tdkey" type="password" placeholder="Tempel API key (opsional)"></label>
+<button id="load">Muat / Perbarui</button><button id="notify">Aktifkan notifikasi</button>
+</section>
+<section class="grid">
+<div class="metric"><span>Harga terakhir</span><strong id="price">—</strong></div>
+<div class="metric"><span>Perubahan candle</span><strong id="change">—</strong></div>
+<div class="metric"><span>RSI (14)</span><strong id="rsi">—</strong></div>
+<div class="metric"><span>Penilaian sistem</span><strong id="signal" class="wait">WAIT</strong></div>
+</section>
+<div class="layout">
+<section class="panel"><h2>Grafik candlestick & EMA 21 / 34 / 89</h2><div id="chart"></div><div class="note">Grafik memakai data sumber yang dipilih. EMA dihitung dari candle yang dimuat.</div></section>
+<aside class="panel"><h2>Ringkasan analisis</h2><div class="rows" id="analysis">
+<div class="rowline"><span>Tren EMA</span><b>Menunggu data</b></div><div class="rowline"><span>Momentum RSI</span><b>—</b></div><div class="rowline"><span>Support pantauan</span><b>—</b></div><div class="rowline"><span>Resistance pantauan</span><b>—</b></div><div class="rowline"><span>Risk / Reward</span><b>Belum dihitung</b></div>
+</div><p class="note" id="reason">Sinyal hanya muncul jika beberapa kondisi teknikal searah. WAIT berarti belum ada setup yang memenuhi aturan V1.</p></aside>
+</div>
+<section class="panel"><h2>Alert & pemantauan</h2><div id="alerts" class="alertbox"><div class="note">Belum ada alert. Aktifkan notifikasi browser jika ingin menerima pemberitahuan saat setup terkonfirmasi.</div></div></section>
+<section class="panel"><h2>Aturan strategi V1</h2><div class="note">BUY: EMA21 &gt; EMA34 &gt; EMA89, RSI 50–68, dan candle terakhir bullish. SELL: EMA21 &lt; EMA34 &lt; EMA89, RSI 32–50, dan candle terakhir bearish. Stop loss awal memakai area swing terdekat; target dihitung dengan rasio risiko/imbalan 1:2. Aturan ini masih prototipe dan perlu diuji ulang/backtest sebelum dipakai untuk keputusan uang nyata.</div></section>
+<footer>Data bisa tertunda atau tidak tersedia tergantung penyedia dan paket. Ini alat bantu analisis, bukan jaminan profit atau rekomendasi investasi. API key Gold dimasukkan langsung di browser pada prototipe ini; jangan gunakan key dengan izin sensitif.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let chart, candleSeries, ema21Series, ema34Series, ema89Series, ws, lastAlertKey="", candles=[];
+function setupChart(){
+ const el=$("chart"); chart=LightweightCharts.createChart(el,{layout:{background:{color:"#121a2c"},textColor:"#9aa8bf"},grid:{vertLines:{color:"#202b40"},horzLines:{color:"#202b40"}},rightPriceScale:{borderColor:"#26334b"},timeScale:{borderColor:"#26334b",timeVisible:true,secondsVisible:false},crosshair:{mode:0}});
+ candleSeries=chart.addCandlestickSeries({upColor:"#31d69a",downColor:"#ff6b78",borderUpColor:"#31d69a",borderDownColor:"#ff6b78",wickUpColor:"#31d69a",wickDownColor:"#ff6b78"});
+ ema21Series=chart.addLineSeries({color:"#7ca8ff",lineWidth:2});ema34Series=chart.addLineSeries({color:"#ffc56b",lineWidth:2});ema89Series=chart.addLineSeries({color:"#c69cff",lineWidth:2});
+ new ResizeObserver(()=>chart.applyOptions({width:el.clientWidth})).observe(el);
+}
+function ema(vals,n){let k=2/(n+1),out=[],v=vals[0];vals.forEach((x,i)=>{v=i===0?x:x*k+v*(1-k);out.push(v)});return out}
+function rsi(vals,n=14){if(vals.length<n+1)return null;let g=0,l=0;for(let i=vals.length-n;i<vals.length;i++){let d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d}let rs=(g/n)/((l/n)||1e-9);return 100-100/(1+rs)}
+function fmt(x){return Number(x).toLocaleString("en-US",{maximumFractionDigits:2})}
+function addAlert(msg,type){let d=document.createElement("div");d.className="alertitem";d.innerHTML=`<b>${new Date().toLocaleTimeString("id-ID")}</b> — ${msg}`;$("alerts").prepend(d);if(type&&Notification.permission==="granted")new Notification("Trading Intelligence",{body:msg})}
+function analyze(allowAlert=false){
+ if(candles.length<90)return;
+ let closes=candles.map(x=>x.close),e21=ema(closes,21),e34=ema(closes,34),e89=ema(closes,89),rv=rsi(closes);
+ let n=candles.length-1,up=e21[n]>e34[n]&&e34[n]>e89[n],down=e21[n]<e34[n]&&e34[n]<e89[n],bull=closes[n]>candles[n].open,bear=closes[n]<candles[n].open;
+ let signal=up&&rv>=50&&rv<=68&&bull?"BUY":down&&rv>=32&&rv<=50&&bear?"SELL":"WAIT";
+ let slice=candles.slice(-30),support=Math.min(...slice.map(x=>x.low)),resistance=Math.max(...slice.map(x=>x.high));
+ let entry=closes[n],sl=signal==="BUY"?support:signal==="SELL"?resistance:null,dist=sl===null?null:Math.abs(entry-sl),tp=dist===null?null:entry+(signal==="BUY"?2:-2)*dist;
+ candleSeries.setData(candles);ema21Series.setData(candles.map((x,i)=>({time:x.time,value:e21[i]})));ema34Series.setData(candles.map((x,i)=>({time:x.time,value:e34[i]})));ema89Series.setData(candles.map((x,i)=>({time:x.time,value:e89[i]})));
+ $("price").textContent=fmt(entry);$("change").textContent=((closes[n]-candles[n].open)/candles[n].open*100).toFixed(2)+"%";$("rsi").textContent=rv.toFixed(1);
+ $("signal").textContent=signal;$("signal").className=signal.toLowerCase();
+ $("analysis").innerHTML=`<div class="rowline"><span>Tren EMA</span><b>${up?"Bullish":down?"Bearish":"Campuran"}</b></div><div class="rowline"><span>Momentum RSI</span><b>${rv.toFixed(1)}</b></div><div class="rowline"><span>Support pantauan</span><b>${fmt(support)}</b></div><div class="rowline"><span>Resistance pantauan</span><b>${fmt(resistance)}</b></div><div class="rowline"><span>Entry indikatif</span><b>${signal==="WAIT"?"—":fmt(entry)}</b></div><div class="rowline"><span>SL indikatif</span><b>${sl===null?"—":fmt(sl)}</b></div><div class="rowline"><span>TP indikatif (1:2)</span><b>${tp===null?"—":fmt(tp)}</b></div>`;
+ $("reason").textContent=signal==="WAIT"?"Belum semua syarat strategi terpenuhi. Tunggu konfirmasi candle berikutnya.":"Setup "+signal+" terdeteksi menurut aturan V1. Periksa spread, volatilitas, dan konfirmasi harga sebelum entry.";
+ $("connection").textContent="Data diperbarui · "+new Date().toLocaleTimeString("id-ID");
+ let key=$( "asset").value+"-"+$("tf").value+"-"+signal+"-"+candles[n].time;
+ if(allowAlert&&signal!=="WAIT"&&key!==lastAlertKey){lastAlertKey=key;addAlert(`${$("asset").value} ${$("tf").value}: setup ${signal} terdeteksi. Harga ${fmt(entry)}. Cek grafik dan risiko sebelum entry.`,true)}
+}
+async function loadBinance(){
+ if(ws){ws.close();ws=null}
+ const sym=$("asset").value.toLowerCase(),tf=$("tf").value;
+ let r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym.toUpperCase()}&interval=${tf}&limit=300`);
+ if(!r.ok)throw Error("Gagal mengambil candle Binance");
+ let data=await r.json();candles=data.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));
+ analyze();
+ ws=new WebSocket(`wss://data-stream.binance.vision:443/ws/${sym}@kline_${tf}`);
+ ws.onmessage=e=>{let k=JSON.parse(e.data).k,item={time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c};let i=candles.findIndex(x=>x.time===item.time);if(i>=0)candles[i]=item;else candles.push(item);if(candles.length>300)candles.shift();analyze(!!k.x)};
+ ws.onopen=()=>$("connection").textContent="Crypto live · Binance";
+ ws.onerror=()=>$("connection").textContent="Koneksi crypto bermasalah";
+}
+async function loadGold(){
+ if(ws){ws.close();ws=null}
+ let key=$("tdkey").value.trim();if(!key)throw Error("Masukkan API key Twelve Data untuk memuat XAU/USD.");
+ let tf=$("tf").value==="1m"?"1min":$("tf").value==="5m"?"5min":"15min";
+ let url=`https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=${tf}&outputsize=300&apikey=${encodeURIComponent(key)}`;
+ let r=await fetch(url),j=await r.json();if(!j.values)throw Error(j.message||"Data Gold tidak tersedia pada paket/API key ini.");
+ candles=j.values.reverse().map(x=>({time:Math.floor(new Date(x.datetime+"Z").getTime()/1000),open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
+ analyze(false);$("connection").textContent="Gold · data terakhir dimuat";
+}
+async function load(){try{$("connection").textContent="Memuat data…";$("alerts").innerHTML="";lastAlertKey="";if($("asset").value==="XAU/USD")await loadGold();else await loadBinance()}catch(e){$("connection").textContent="Data belum tersedia";addAlert(e.message,false)}}
+$("load").onclick=load;$("asset").onchange=load;$("tf").onchange=load;
+$("notify").onclick=async()=>{if(!("Notification"in window)){addAlert("Browser ini tidak mendukung notifikasi.",false);return}let p=await Notification.requestPermission();addAlert(p==="granted"?"Notifikasi browser aktif.":"Izin notifikasi belum diberikan.",false)};
+setupChart();load();
+</script></body></html>
